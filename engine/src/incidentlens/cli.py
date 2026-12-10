@@ -83,6 +83,31 @@ def build_parser() -> argparse.ArgumentParser:
             "tables.json after a Collector upgrade."
         ),
     )
+
+    window = commands.add_parser(
+        "window",
+        help="print a time window's service graph, series and error logs as JSON",
+        description=(
+            "Read a time window from ClickHouse and print what it holds as JSON "
+            "(incidentlens.window/v0, not stable yet): the service graph, request rate, "
+            "error ratio and latency per service and per edge in buckets, and logs at WARN "
+            "and above. " + clickhouse_env
+        ),
+    )
+    window.add_argument("--start", required=True, help="RFC 3339, e.g. 2026-12-01T14:00:00Z")
+    window.add_argument("--end", required=True, help="RFC 3339, not included in the window")
+    window.add_argument(
+        "--database",
+        default="otel",
+        help="database with the exporter's tables: otel (default) or a loaded recording",
+    )
+    window.add_argument(
+        "--environment",
+        help="deployment.environment.name to read (default: the window's only environment)",
+    )
+    window.add_argument(
+        "--bucket", metavar="DURATION", default="10s", help="series bucket size (default 10s)"
+    )
     return parser
 
 
@@ -93,6 +118,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return scenario_run(parser, args)
     if args.command == "recording":
         return recording(parser, args)
+    if args.command == "window":
+        return window(parser, args)
     print(f"incidentlens {__version__}")
     return 0
 
@@ -160,8 +187,8 @@ def scenario_run(parser: argparse.ArgumentParser, args: argparse.Namespace) -> i
 
 
 def recording(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
+    from incidentlens.clickhouse import ClickHouse, ClickHouseError
     from incidentlens.recording import recording as rec
-    from incidentlens.recording.clickhouse import ClickHouse, ClickHouseError
     from incidentlens.scenario import demo, spec
 
     server = ClickHouse.from_env()
@@ -214,3 +241,48 @@ def recording(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
         return 1
     except KeyboardInterrupt:
         return 130
+
+
+def _rfc3339(parser: argparse.ArgumentParser, name: str, raw: str) -> datetime:
+    try:
+        t = datetime.fromisoformat(raw)
+    except ValueError:
+        parser.error(f"--{name}: not an RFC 3339 time: {raw!r}")
+    if t.tzinfo is None:
+        parser.error(f"--{name}: give a time zone, e.g. {raw}Z")
+    return t
+
+
+def window(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
+    from incidentlens import window as win
+    from incidentlens.clickhouse import ClickHouse, ClickHouseError
+    from incidentlens.scenario import spec
+
+    try:
+        bucket = spec.parse_duration(args.bucket)
+    except ValueError as e:
+        parser.error(f"--bucket: {e}")
+    try:
+        w = win.Window(
+            _rfc3339(parser, "start", args.start), _rfc3339(parser, "end", args.end), bucket
+        )
+        out = win.read(
+            ClickHouse.from_env(), w, database=args.database, environment=args.environment
+        )
+    except win.WindowError as e:
+        print(f"incidentlens: {e}", file=sys.stderr)
+        return 2
+    except ClickHouseError as e:
+        print(f"incidentlens: {e}", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        return 130
+    try:
+        sys.stdout.write(json.dumps(out, separators=(",", ":")) + "\n")
+        sys.stdout.flush()
+    except BrokenPipeError:
+        # Piped into head or similar, which stopped reading. Keep Python from
+        # complaining again when it flushes stdout on exit.
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        return 1
+    return 0

@@ -33,4 +33,7 @@ select = ["E", "F", "I", "UP", "B"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = ["-ra", "--strict-markers"]
+# Tests marked recordings read the published recordings loaded into ClickHouse
+# (make check-recordings) and run with make test-recordings, not make test.
+addopts = ["-ra", "--strict-markers", "-m", "not recordings"]
+markers = ["recordings: needs the published recordings loaded into ClickHouse"]

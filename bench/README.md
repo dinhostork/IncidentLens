@@ -216,7 +216,7 @@ Times are not shifted: a loaded recording has the same timestamps as the run, so
 
 ### Published recordings
 
-`bench/recordings.sha256` lists recordings published as assets of a GitHub release, one tar file per recording. `make fetch-recordings` downloads them into `recordings/`, checks their SHA-256 and unpacks them. `make check-recordings` also loads each one, as CI does.
+`bench/recordings.sha256` lists recordings published as assets of a GitHub release, one tar file per recording. `make fetch-recordings` downloads them into `recordings/`, checks their SHA-256 and unpacks them. `make check-recordings` also loads each one, as CI does. CI then runs `make test-recordings`, the engine tests that read the loaded recordings.
 
 To publish a new set: run the scenarios with at least the margin between runs, save each one, `tar -cf <run id>.tar -C recordings <run id>`, upload the tar files to a new release, and update `recordings.sha256` and `RECORDINGS_URL` in the Makefile.
 
