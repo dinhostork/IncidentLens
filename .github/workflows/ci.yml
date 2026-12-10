@@ -166,8 +166,8 @@ jobs:
       - run: docker compose -f deploy/compose/compose.yaml config --quiet
       - run: docker compose -f deploy/compose/compose.yaml -f deploy/compose/compose.debug.yaml config --quiet
 
-  # Loads the recorded runs into a ClickHouse of the stack's version and checks
-  # every table's row count and checksum, the way Phase 2 tests will use them.
+  # Loads the recorded runs into a ClickHouse of the stack's version, checks
+  # every table's row count and checksum, and runs the engine tests that read them.
   recordings:
     needs: changes
     if: needs.changes.outputs.recordings == 'true'
@@ -195,6 +195,7 @@ jobs:
           enable-cache: true
           cache-dependency-glob: engine/uv.lock
       - run: make check-recordings
+      - run: make test-recordings
 
   # Single check to require in branch protection. Skipped jobs count as passed.
   ci:

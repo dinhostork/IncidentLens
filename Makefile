@@ -79,7 +79,7 @@ scenario: ## Run a scenario on the stack: make scenario ID=payments-db-latency [
 RECORDINGS_URL := https://github.com/dinhostork/IncidentLens/releases/download/recordings-2026-11-28
 RECORDING := uv run --quiet --project engine incidentlens recording
 
-.PHONY: record load-recording fetch-recordings check-recordings
+.PHONY: record load-recording fetch-recordings check-recordings test-recordings window
 record: ## Save a scenario run to recordings/<run id>: make record RUN=<run id> [MARGIN=10m]
 	@test -n "$(RUN)" || { echo 'usage: make record RUN=<run id> [MARGIN=10m]' >&2; exit 2; }
 	@$(RECORDING) save $(RUN) $(if $(MARGIN),--margin $(MARGIN))
@@ -102,6 +102,13 @@ check-recordings: fetch-recordings ## Load every listed recording into ClickHous
 	@while read -r sum file; do \
 	  $(RECORDING) load "recordings/$${file%.tar}" --replace < /dev/null || exit 1; \
 	done < bench/recordings.sha256
+
+test-recordings: ## Engine tests that read the recordings loaded by check-recordings (not part of make test)
+	cd engine && uv run pytest -m recordings
+
+window: ## Print a window's graph, series and error logs as JSON: make window START= END= [DB=otel] [ENV=name]
+	@test -n "$(START)" -a -n "$(END)" || { echo 'usage: make window START=<RFC 3339> END=<RFC 3339> [DB=otel] [ENV=name]' >&2; exit 2; }
+	@uv run --quiet --project engine incidentlens window --start $(START) --end $(END) $(if $(DB),--database $(DB)) $(if $(ENV),--environment $(ENV))
 
 ## Setup
 

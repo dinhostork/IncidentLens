@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from incidentlens.recording.clickhouse import ClickHouse, ClickHouseError
+from incidentlens.clickhouse import ClickHouse, ClickHouseError
 
 
 class Fake:

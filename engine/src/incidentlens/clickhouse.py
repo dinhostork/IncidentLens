@@ -1,4 +1,4 @@
-"""The few ClickHouse calls a recording needs, over the HTTP interface.
+"""The ClickHouse calls the engine makes, over the HTTP interface.
 
 No driver: queries go in the request body or the URL, values as query
 parameters ({name:Type} in the SQL, param_<name> in the URL), and table data
